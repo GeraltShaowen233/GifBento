@@ -1,17 +1,28 @@
-# gifbento
+# GifBento
 
-A new Flutter project.
+GifBento turns a local video into a looping GIF without uploading the source file.
 
-## Getting Started
+## Phase one features
 
-This project is a starting point for a Flutter application.
+- Pick and preview a local video.
+- Inspect its duration, resolution, frame rate, and file size.
+- Select an output frame rate and long-edge resolution.
+- See an estimated output-size range before conversion.
+- Convert with a two-pass GIF palette, progress reporting, and cancellation.
+- Save the generated GIF through the native file picker.
 
-A few resources to get you started if this is your first Flutter project:
+Conversion is available on Android 7.0+, iOS 15+, and macOS 12+ in the platforms
+currently generated in this repository. The web build presents the interface but
+does not run the native FFmpeg conversion pipeline.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Development
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```shell
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
+
+Open `lib/ui/features/editor/views/editor_previews.dart` in a supported IDE to use
+the Flutter Widget Previewer for the video-picker card.

@@ -1,30 +1,42 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gifbento/app.dart';
+import 'package:gifbento/ui/features/editor/views/video_picker_card.dart';
 
-import 'package:gifbento/main.dart';
+import 'fakes/fake_gif_repository.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('shows the empty editor and starts video selection', (tester) async {
+    final repository = FakeGifRepository();
+    await tester.pumpWidget(GifBentoApp(repository: repository));
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('GifBento'), findsOneWidget);
+    expect(find.text('把视频变成恰到好处的 GIF'), findsOneWidget);
+    expect(find.byKey(const Key('pickVideoButton')), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byKey(const Key('pickVideoButton')));
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(repository.pickWasCalled, isTrue);
+  });
+
+  testWidgets('video picker remains usable at a narrow width', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var tapped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VideoPickerCard(onPick: () => tapped = true),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('pickVideoButton')));
+    expect(tapped, isTrue);
+    expect(tester.takeException(), isNull);
   });
 }
