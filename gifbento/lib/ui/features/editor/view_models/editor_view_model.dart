@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../data/services/media_processing_service.dart';
+import '../../../../domain/models/gif_export_options.dart';
+import '../../../../domain/models/video_crop.dart';
+import '../../../../domain/models/video_source.dart';
 import '../../../../domain/repositories/gif_repository.dart';
 import '../../../../domain/use_cases/estimate_gif_size.dart';
 import 'editor_state.dart';
@@ -13,6 +16,7 @@ class EditorViewModel extends ChangeNotifier {
 
   final GifRepository _repository;
   final EstimateGifSize _estimateGifSize;
+  _TrimHandle? _activeTrimHandle;
 
   EditorState _state = const EditorState();
   EditorState get state => _state;
@@ -29,7 +33,12 @@ class EditorViewModel extends ChangeNotifier {
         );
         return;
       }
-      final options = _state.options;
+      final options = _state.options.copyWith(
+        trimStart: Duration.zero,
+        useFullDuration: true,
+        crop: const VideoCrop.full(),
+      );
+      _activeTrimHandle = null;
       _setState(
         EditorState(
           status: EditorStatus.ready,
@@ -63,12 +72,88 @@ class EditorViewModel extends ChangeNotifier {
     );
   }
 
-  void setLongEdge(int? value) {
+  void setScaleDivisor(int value) {
     final source = _state.source;
     if (source == null || _state.isBusy) return;
-    final options = value == null
-        ? _state.options.copyWith(keepOriginal: true)
-        : _state.options.copyWith(longEdge: value);
+    final options = _state.options.copyWith(scaleDivisor: value, clearCustomSize: true);
+    _applyOptions(source, options);
+  }
+
+  void setCustomSize(int width, int height) {
+    final source = _state.source;
+    if (source == null || _state.isBusy) return;
+    final options = _state.options.copyWith(customWidth: width, customHeight: height);
+    _applyOptions(source, options);
+  }
+
+  void setOptimization(GifOptimization value) {
+    final source = _state.source;
+    if (source == null || _state.isBusy) return;
+    _applyOptions(source, _state.options.copyWith(optimization: value));
+  }
+
+  void setTrimRange(Duration start, Duration end) {
+    final source = _state.source;
+    if (source == null || _state.isBusy) return;
+    final safeStart = start < Duration.zero ? Duration.zero : start;
+    final safeEnd = end > source.duration ? source.duration : end;
+    if (safeEnd - safeStart < const Duration(milliseconds: 100)) return;
+
+    final previousEnd = _state.options.effectiveTrimEnd(source.duration);
+    final startDelta = (safeStart - _state.options.trimStart).abs();
+    final endDelta = (safeEnd - previousEnd).abs();
+    var activeHandle = _activeTrimHandle;
+    if (activeHandle == null) {
+      if (startDelta == Duration.zero && endDelta == Duration.zero) return;
+      activeHandle = startDelta >= endDelta ? _TrimHandle.start : _TrimHandle.end;
+      _activeTrimHandle = activeHandle;
+    }
+    final previewPosition = switch (activeHandle) {
+      _TrimHandle.start => safeStart,
+      _TrimHandle.end => safeEnd,
+    };
+    final options = _state.options.copyWith(trimStart: safeStart, trimEnd: safeEnd);
+    _setState(
+      _state.copyWith(
+        status: EditorStatus.ready,
+        options: options,
+        estimate: _estimateGifSize(source, options),
+        scrubPosition: previewPosition,
+        clearArtifact: true,
+        clearMessage: true,
+      ),
+    );
+  }
+
+  void finishScrubbing() {
+    _activeTrimHandle = null;
+    if (_state.scrubPosition == null) return;
+    _setState(_state.copyWith(clearScrubPosition: true));
+  }
+
+  void setCrop(VideoCrop crop) {
+    final source = _state.source;
+    if (source == null || _state.isBusy || crop == _state.options.crop) return;
+    _applyOptions(source, _state.options.copyWith(crop: crop));
+  }
+
+  void resetCrop() => setCrop(const VideoCrop.full());
+
+  void setDisplaySize(int width, int height) {
+    final source = _state.source;
+    if (source == null || width <= 0 || height <= 0) return;
+    if (source.width == width && source.height == height) return;
+    final correctedSource = source.copyWith(width: width, height: height);
+    _setState(
+      _state.copyWith(
+        source: correctedSource,
+        estimate: _estimateGifSize(correctedSource, _state.options),
+        clearArtifact: true,
+      ),
+    );
+  }
+
+  void _applyOptions(VideoSource source, GifExportOptions options) {
     _setState(
       _state.copyWith(
         status: EditorStatus.ready,
@@ -162,3 +247,5 @@ class EditorViewModel extends ChangeNotifier {
     return '操作失败：$error';
   }
 }
+
+enum _TrimHandle { start, end }

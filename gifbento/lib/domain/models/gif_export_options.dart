@@ -1,18 +1,68 @@
+import 'video_crop.dart';
 import 'video_source.dart';
 
+enum GifOptimization { compact, balanced, highQuality }
+
 class GifExportOptions {
-  const GifExportOptions({this.framesPerSecond = 12, this.longEdge = 720});
+  const GifExportOptions({
+    this.framesPerSecond = 12,
+    this.scaleDivisor = 1,
+    this.customWidth,
+    this.customHeight,
+    this.trimStart = Duration.zero,
+    this.trimEnd,
+    this.crop = const VideoCrop.full(),
+    this.optimization = GifOptimization.balanced,
+  }) : assert((customWidth == null) == (customHeight == null)),
+       assert(scaleDivisor == 1 || scaleDivisor == 2 || scaleDivisor == 4 || scaleDivisor == 8);
 
   final int framesPerSecond;
 
-  /// The longest output edge in pixels. Null keeps the original dimensions.
-  final int? longEdge;
+  /// Divides the cropped frame dimensions by 1, 2, 4, or 8.
+  final int scaleDivisor;
 
-  GifExportOptions copyWith({int? framesPerSecond, int? longEdge, bool keepOriginal = false}) {
+  /// Exact output dimensions. When set, these take precedence over [scaleDivisor].
+  final int? customWidth;
+  final int? customHeight;
+  final Duration trimStart;
+  final Duration? trimEnd;
+  final VideoCrop crop;
+  final GifOptimization optimization;
+
+  bool get usesCustomSize => customWidth != null && customHeight != null;
+
+  GifExportOptions copyWith({
+    int? framesPerSecond,
+    int? scaleDivisor,
+    int? customWidth,
+    int? customHeight,
+    bool clearCustomSize = false,
+    Duration? trimStart,
+    Duration? trimEnd,
+    bool useFullDuration = false,
+    VideoCrop? crop,
+    GifOptimization? optimization,
+  }) {
     return GifExportOptions(
       framesPerSecond: framesPerSecond ?? this.framesPerSecond,
-      longEdge: keepOriginal ? null : longEdge ?? this.longEdge,
+      scaleDivisor: scaleDivisor ?? this.scaleDivisor,
+      customWidth: clearCustomSize ? null : customWidth ?? this.customWidth,
+      customHeight: clearCustomSize ? null : customHeight ?? this.customHeight,
+      trimStart: trimStart ?? this.trimStart,
+      trimEnd: useFullDuration ? null : trimEnd ?? this.trimEnd,
+      crop: crop ?? this.crop,
+      optimization: optimization ?? this.optimization,
     );
+  }
+
+  Duration effectiveTrimEnd(Duration sourceDuration) {
+    final requestedEnd = trimEnd ?? sourceDuration;
+    return requestedEnd > sourceDuration ? sourceDuration : requestedEnd;
+  }
+
+  Duration selectedDuration(Duration sourceDuration) {
+    final end = effectiveTrimEnd(sourceDuration);
+    return end > trimStart ? end - trimStart : Duration.zero;
   }
 
   ({int width, int height}) outputSizeFor(VideoSource source) {
@@ -20,22 +70,18 @@ class GifExportOptions {
   }
 
   ({int width, int height}) outputSize(int sourceWidth, int sourceHeight) {
-    final targetLongEdge = longEdge;
-    if (targetLongEdge == null || targetLongEdge >= _longest(sourceWidth, sourceHeight)) {
-      return (width: sourceWidth, height: sourceHeight);
+    if (usesCustomSize) {
+      return (
+        width: customWidth!.clamp(2, 8192),
+        height: customHeight!.clamp(2, 8192),
+      );
     }
-
-    final scale = targetLongEdge / _longest(sourceWidth, sourceHeight);
+    final cropped = crop.pixelRectFor(sourceWidth, sourceHeight);
     return (
-      width: _evenDimension(sourceWidth * scale),
-      height: _evenDimension(sourceHeight * scale),
+      width: _scaledDimension(cropped.width, scaleDivisor),
+      height: _scaledDimension(cropped.height, scaleDivisor),
     );
   }
 
-  static int _longest(int width, int height) => width > height ? width : height;
-
-  static int _evenDimension(double value) {
-    final rounded = value.round().clamp(2, 100000);
-    return rounded.isEven ? rounded : rounded - 1;
-  }
+  static int _scaledDimension(int value, int divisor) => (value / divisor).round().clamp(2, 100000);
 }

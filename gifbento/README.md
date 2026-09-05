@@ -2,12 +2,14 @@
 
 GifBento turns a local video into a looping GIF without uploading the source file.
 
-## Phase one features
+## Features
 
 - Pick and preview a local video.
 - Inspect its duration, resolution, frame rate, and file size.
-- Select an output frame rate and long-edge resolution.
+- Select an output frame rate and export at the crop size, 1/2, 1/4, 1/8, or exact custom dimensions.
 - See an estimated output-size range before conversion.
+- Trim the GIF with a two-ended time range and live scrub preview.
+- Move and resize a visual crop frame over the video.
 - Convert with a two-pass GIF palette, progress reporting, and cancellation.
 - Save the generated GIF through the native file picker.
 

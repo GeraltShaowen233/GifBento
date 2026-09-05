@@ -14,6 +14,7 @@ class EditorState {
     this.artifact,
     this.exportProgress = 0,
     this.message,
+    this.scrubPosition,
   });
 
   final EditorStatus status;
@@ -23,6 +24,7 @@ class EditorState {
   final GifArtifact? artifact;
   final double exportProgress;
   final String? message;
+  final Duration? scrubPosition;
 
   bool get isBusy =>
       status == EditorStatus.selecting ||
@@ -39,6 +41,8 @@ class EditorState {
     double? exportProgress,
     String? message,
     bool clearMessage = false,
+    Duration? scrubPosition,
+    bool clearScrubPosition = false,
   }) {
     return EditorState(
       status: status ?? this.status,
@@ -48,6 +52,7 @@ class EditorState {
       artifact: clearArtifact ? null : artifact ?? this.artifact,
       exportProgress: exportProgress ?? this.exportProgress,
       message: clearMessage ? null : message ?? this.message,
+      scrubPosition: clearScrubPosition ? null : scrubPosition ?? this.scrubPosition,
     );
   }
 }

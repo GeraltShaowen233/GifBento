@@ -10,7 +10,9 @@ import 'package:path_provider/path_provider.dart';
 import '../../domain/models/gif_artifact.dart';
 import '../../domain/models/gif_export_options.dart';
 import '../models/video_file_selection.dart';
+import '../models/video_dimensions.dart';
 import '../models/video_metadata.dart';
+import 'gif_ffmpeg_command.dart';
 import 'media_processing_service.dart';
 
 MediaProcessingService createMediaProcessingService() => NativeMediaProcessingService();
@@ -34,16 +36,15 @@ class NativeMediaProcessingService implements MediaProcessingService {
     if (videoStreams.isEmpty) throw StateError('没有在文件中找到视频轨道。');
 
     final stream = videoStreams.first;
-    var width = stream.getWidth() ?? 0;
-    var height = stream.getHeight() ?? 0;
-    if (width <= 0 || height <= 0) throw StateError('无法读取视频分辨率。');
-
-    final rotation = _readRotation(stream.getAllProperties());
-    if (rotation.abs() % 180 == 90) {
-      final originalWidth = width;
-      width = height;
-      height = originalWidth;
-    }
+    final encodedWidth = stream.getWidth() ?? 0;
+    final encodedHeight = stream.getHeight() ?? 0;
+    if (encodedWidth <= 0 || encodedHeight <= 0) throw StateError('无法读取视频分辨率。');
+    final dimensions = resolveDisplayDimensions(
+      encodedWidth: encodedWidth,
+      encodedHeight: encodedHeight,
+      properties: stream.getAllProperties(),
+      displayAspectRatio: stream.getDisplayAspectRatio(),
+    );
 
     final durationSeconds = double.tryParse(information.getDuration() ?? '');
     if (durationSeconds == null || durationSeconds <= 0) {
@@ -52,8 +53,8 @@ class NativeMediaProcessingService implements MediaProcessingService {
 
     return VideoMetadata(
       duration: Duration(milliseconds: (durationSeconds * 1000).round()),
-      width: width,
-      height: height,
+      width: dimensions.width,
+      height: dimensions.height,
       framesPerSecond: _parseFrameRate(stream.getAverageFrameRate()),
     );
   }
@@ -73,26 +74,16 @@ class NativeMediaProcessingService implements MediaProcessingService {
       '${temporaryDirectory.path}${Platform.pathSeparator}'
       'gifbento_${DateTime.now().microsecondsSinceEpoch}.gif',
     );
-    final outputSize = options.outputSize(metadata.width, metadata.height);
-    final filter =
-        'fps=${options.framesPerSecond},'
-        'scale=${outputSize.width}:${outputSize.height}:flags=lanczos,'
-        'split[source][palette_input];'
-        '[palette_input]palettegen=stats_mode=diff[palette];'
-        '[source][palette]paletteuse=dither=sierra2_4a:diff_mode=rectangle';
-    final arguments = <String>[
-      '-y',
-      '-i',
-      selection.processingInput,
-      '-filter_complex',
-      filter,
-      '-loop',
-      '0',
-      outputFile.path,
-    ];
+    final trimDuration = options.selectedDuration(metadata.duration);
+    final arguments = buildGifFfmpegArguments(
+      input: selection.processingInput,
+      output: outputFile.path,
+      metadata: metadata,
+      options: options,
+    );
 
     final completer = Completer<GifArtifact>();
-    final durationMs = metadata.duration.inMilliseconds;
+    final durationMs = trimDuration.inMilliseconds;
 
     _activeSession = await FFmpegKit.executeWithArgumentsAsync(
       arguments,
@@ -149,27 +140,6 @@ class NativeMediaProcessingService implements MediaProcessingService {
       }
     }
     return double.tryParse(value) ?? 0;
-  }
-
-  static int _readRotation(Map<dynamic, dynamic>? properties) {
-    final sideData = properties?['side_data_list'];
-    if (sideData is List<Object?>) {
-      for (final item in sideData) {
-        if (item is Map<Object?, Object?>) {
-          final rotation = item['rotation'];
-          if (rotation is num) return rotation.round();
-          if (rotation is String) return double.tryParse(rotation)?.round() ?? 0;
-        }
-      }
-    }
-
-    final tags = properties?['tags'];
-    if (tags is Map<Object?, Object?>) {
-      final rotation = tags['rotate'];
-      if (rotation is num) return rotation.round();
-      if (rotation is String) return double.tryParse(rotation)?.round() ?? 0;
-    }
-    return 0;
   }
 
   static String _suggestedName(

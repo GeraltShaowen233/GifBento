@@ -129,8 +129,16 @@ class _LoadedEditor extends StatelessWidget {
         Card(
           clipBehavior: Clip.antiAlias,
           child: AspectRatio(
-            aspectRatio: source.aspectRatio.clamp(0.72, 1.78),
-            child: VideoPreview(source: source),
+            aspectRatio: source.aspectRatio,
+            child: VideoPreview(
+              source: source,
+              onDisplaySizeResolved: viewModel.setDisplaySize,
+              crop: state.options.crop,
+              onCropChanged: viewModel.setCrop,
+              scrubPosition: state.scrubPosition,
+              trimStart: state.options.trimStart,
+              trimEnd: state.options.effectiveTrimEnd(source.duration),
+            ),
           ),
         ),
         if (state.message != null) ...[
@@ -147,7 +155,13 @@ class _LoadedEditor extends StatelessWidget {
       progress: state.exportProgress,
       artifact: state.artifact,
       onFramesPerSecondChanged: viewModel.setFramesPerSecond,
-      onLongEdgeChanged: viewModel.setLongEdge,
+      onScaleDivisorChanged: viewModel.setScaleDivisor,
+      onCustomSizeChanged: viewModel.setCustomSize,
+      onOptimizationChanged: viewModel.setOptimization,
+      onTrimRangeChanged: viewModel.setTrimRange,
+      onTrimRangeChangeEnd: viewModel.finishScrubbing,
+      onResetCrop: viewModel.resetCrop,
+      scrubPosition: state.scrubPosition,
       onExport: viewModel.exportGif,
       onCancel: viewModel.cancelExport,
       onSave: viewModel.saveGif,

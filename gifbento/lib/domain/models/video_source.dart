@@ -20,4 +20,16 @@ class VideoSource {
   double get aspectRatio => width / height;
 
   String get processingInput => uri.scheme == 'file' ? uri.toFilePath() : uri.toString();
+
+  VideoSource copyWith({int? width, int? height}) {
+    return VideoSource(
+      uri: uri,
+      name: name,
+      duration: duration,
+      width: width ?? this.width,
+      height: height ?? this.height,
+      framesPerSecond: framesPerSecond,
+      byteLength: byteLength,
+    );
+  }
 }

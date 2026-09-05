@@ -1,11 +1,27 @@
 import 'package:flutter/material.dart';
 
+import '../../../domain/models/video_crop.dart';
 import '../../../domain/models/video_source.dart';
 
 class VideoPreview extends StatelessWidget {
-  const VideoPreview({super.key, required this.source});
+  const VideoPreview({
+    super.key,
+    required this.source,
+    required this.onDisplaySizeResolved,
+    required this.crop,
+    required this.onCropChanged,
+    required this.scrubPosition,
+    required this.trimStart,
+    required this.trimEnd,
+  });
 
   final VideoSource source;
+  final void Function(int width, int height) onDisplaySizeResolved;
+  final VideoCrop crop;
+  final ValueChanged<VideoCrop> onCropChanged;
+  final Duration? scrubPosition;
+  final Duration trimStart;
+  final Duration trimEnd;
 
   @override
   Widget build(BuildContext context) {
