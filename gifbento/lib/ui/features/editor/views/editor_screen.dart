@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/video_preview.dart';
+import '../../access/view_models/access_view_model.dart';
+import '../../access/views/pro_sheet.dart';
 import '../view_models/editor_state.dart';
 import '../view_models/editor_view_model.dart';
 import 'export_settings_card.dart';
@@ -8,9 +10,10 @@ import 'video_details_card.dart';
 import 'video_picker_card.dart';
 
 class EditorScreen extends StatelessWidget {
-  const EditorScreen({super.key, required this.viewModel});
+  const EditorScreen({super.key, required this.viewModel, required this.accessViewModel});
 
   final EditorViewModel viewModel;
+  final AccessViewModel accessViewModel;
   static const _wideLayoutBreakpoint = 900.0;
 
   @override
@@ -47,6 +50,7 @@ class EditorScreen extends StatelessWidget {
                         ? _EmptyEditor(viewModel: viewModel, state: state)
                         : _LoadedEditor(
                             viewModel: viewModel,
+                            accessViewModel: accessViewModel,
                             state: state,
                             isWide: constraints.maxWidth >= _wideLayoutBreakpoint,
                           ),
@@ -111,9 +115,15 @@ class _EmptyEditor extends StatelessWidget {
 }
 
 class _LoadedEditor extends StatelessWidget {
-  const _LoadedEditor({required this.viewModel, required this.state, required this.isWide});
+  const _LoadedEditor({
+    required this.viewModel,
+    required this.accessViewModel,
+    required this.state,
+    required this.isWide,
+  });
 
   final EditorViewModel viewModel;
+  final AccessViewModel accessViewModel;
   final EditorState state;
   final bool isWide;
 
@@ -164,7 +174,7 @@ class _LoadedEditor extends StatelessWidget {
       scrubPosition: state.scrubPosition,
       onExport: viewModel.exportGif,
       onCancel: viewModel.cancelExport,
-      onSave: viewModel.saveGif,
+      onSave: () => _save(context),
     );
 
     if (isWide) {
@@ -184,6 +194,16 @@ class _LoadedEditor extends StatelessWidget {
         children: [preview, const SizedBox(height: 14), settings],
       ),
     );
+  }
+
+  Future<void> _save(BuildContext context) async {
+    if (!await accessViewModel.canSaveNow()) {
+      if (!context.mounted) return;
+      await showProSheet(context, accessViewModel);
+      return;
+    }
+    final saved = await viewModel.saveGif();
+    if (saved) await accessViewModel.recordSuccessfulSave();
   }
 }
 

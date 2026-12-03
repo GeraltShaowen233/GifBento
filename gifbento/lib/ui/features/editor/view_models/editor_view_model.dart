@@ -215,9 +215,9 @@ class EditorViewModel extends ChangeNotifier {
 
   Future<void> cancelExport() => _repository.cancelExport();
 
-  Future<void> saveGif() async {
+  Future<bool> saveGif() async {
     final artifact = _state.artifact;
-    if (artifact == null || _state.isBusy) return;
+    if (artifact == null || _state.isBusy) return false;
     _setState(_state.copyWith(status: EditorStatus.saving, clearMessage: true));
     try {
       final uri = await _repository.saveGif(artifact);
@@ -227,10 +227,12 @@ class EditorViewModel extends ChangeNotifier {
           message: uri == null ? '已取消保存，生成的 GIF 仍可再次保存。' : 'GIF 已保存。',
         ),
       );
+      return uri != null;
     } catch (error) {
       _setState(
         _state.copyWith(status: EditorStatus.completed, message: _messageFor(error)),
       );
+      return false;
     }
   }
 

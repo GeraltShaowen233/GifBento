@@ -37,6 +37,14 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    androidResources {
+        noCompress += "task"
+    }
+}
+
+dependencies {
+    implementation("com.google.mediapipe:tasks-vision:1.0.0")
 }
 
 kotlin {
